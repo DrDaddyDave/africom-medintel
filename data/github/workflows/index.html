@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AFRICOM Austere MedIntel</title>
+  <script src="https://tailwindcss.com"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen font-sans">
+  <div class="max-w-5xl mx-auto px-4 py-8">
+    <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b border-slate-800 pb-6">
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="h-3 w-3 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span class="text-xs uppercase tracking-widest text-emerald-400 font-semibold">U.S. Army Medical Ecosystem Monitor</span>
+        </div>
+        <h1 class="text-3xl font-bold tracking-tight text-white mt-1">AFRICOM Austere MedIntel</h1>
+        <p class="text-sm text-slate-400 mt-1">Golden Hour • Prolonged Casualty Care • Hospital-in-a-Box • Telemedicine</p>
+      </div>
+      <div class="flex flex-col items-start md:items-end gap-2">
+        <a id="refreshBtn" href="#" target="_blank"
+           class="bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold px-4 py-2 rounded-lg transition shadow">
+          ↻ Refresh Intel Now
+        </a>
+        <span id="lastUpdated" class="text-xs text-slate-400">Last updated: Loading...</span>
+      </div>
+    </div>
+
+    <div class="flex flex-wrap gap-2 my-6" id="tabs">
+      <button data-cat="All" class="tab-btn bg-emerald-600 text-white px-4 py-1.5 rounded-full text-sm font-medium">All</button>
+      <button data-cat="R&D & Telehealth" class="tab-btn bg-slate-800 text-slate-300 hover:bg-slate-700 px-4 py-1.5 rounded-full text-sm font-medium">R&D & Telehealth</button>
+      <button data-cat="Africa Theater" class="tab-btn bg-slate-800 text-slate-300 hover:bg-slate-700 px-4 py-1.5 rounded-full text-sm font-medium">Africa Theater</button>
+      <button data-cat="DoD Contracting" class="tab-btn bg-slate-800 text-slate-300 hover:bg-slate-700 px-4 py-1.5 rounded-full text-sm font-medium">DoD Contracting</button>
+    </div>
+
+    <div id="cards" class="grid gap-4"></div>
+  </div>
+
+  <script>
+    let allAlerts = [];
+    let activeCategory = "All";
+
+    const repoMatch = window.location.hostname.match(/^(.+)\.github\.io$/);
+    const pathParts = window.location.pathname.split('/').filter(Boolean);
+    if (repoMatch && pathParts.length > 0) {
+      document.getElementById("refreshBtn").href = `https://github.com{repoMatch[1]}/${pathParts[0]}/actions/workflows/medintel.yml`;
+    }
+
+    function badgeColor(score) {
+      if (score >= 8) return "bg-rose-500/20 text-rose-300 border-rose-500/40";
+      if (score >= 7) return "bg-amber-500/20 text-amber-300 border-amber-500/40";
+      return "bg-emerald-500/20 text-emerald-300 border-emerald-500/40";
+    }
+
+    function renderCards() {
+      const container = document.getElementById("cards");
+      const filtered = activeCategory === "All"
+        ? allAlerts
+        : allAlerts.filter(a => a.category === activeCategory);
+
+      if (!filtered.length) {
+        container.innerHTML = `<div class="bg-slate-900 border border-slate-800 rounded-xl p-8 text-center text-slate-400">No intel items found in this category yet. Click "Refresh Intel Now" → "Run workflow" on GitHub Actions to run your first scan.</div>`;
+        return;
+      }
+
+      container.innerHTML = filtered.map(item => `
+        <div class="bg-slate-900 border border-slate-800 hover:border-slate-700 rounded-xl p-5 transition">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <div class="flex items-center gap-2 text-xs">
+              <span class="px-2.5 py-0.5 rounded-md bg-slate-800 text-slate-300 font-medium">${item.source}</span>
+              <span class="px-2.5 py-0.5 rounded-md bg-slate-800/60 text-emerald-400">${item.category}</span>
+              <span class="text-slate-500">${item.date}</span>
+            </div>
+            <span class="text-xs font-bold px-2.5 py-1 rounded-full border ${badgeColor(item.score)}">
+              Relevance: ${item.score}/10
+            </span>
+          </div>
+          <a href="${item.link}" target="_blank" rel="noopener" class="text-lg font-semibold text-white hover:text-emerald-400 transition block mb-3">
+            ${item.title} ↗
+          </a>
+          <ul class="list-disc list-inside space-y-1 text-sm text-slate-300">
+            ${(item.bullets || []).map(b => `<li>${b}</li>`).join("")}
+          </ul>
+        </div>
+      `).join("");
+    }
+
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        activeCategory = btn.dataset.cat;
+        document.querySelectorAll(".tab-btn").forEach(b => {
+          b.className = b.dataset.cat === activeCategory
+            ? "tab-btn bg-emerald-600 text-white px-4 py-1.5 rounded-full text-sm font-medium"
+            : "tab-btn bg-slate-800 text-slate-300 hover:bg-slate-700 px-4 py-1.5 rounded-full text-sm font-medium";
+        });
+        renderCards();
+      });
+    });
+
+    fetch("data/alerts.json?t=" + Date.now())
+      .then(r => r.json())
+      .then(data => {
+        document.getElementById("lastUpdated").textContent = "Last updated: " + (data.last_updated || "Never");
+        allAlerts = data.alerts || [];
+        renderCards();
+      })
+      .catch(() => {
+        document.getElementById("lastUpdated").textContent = "Last updated: Error loading data";
+      });
+  </script>
+</body>
+</html>
