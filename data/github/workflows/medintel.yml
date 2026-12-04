@@ -1,0 +1,33 @@
+name: Fetch AFRICOM MedIntel
+
+on:
+  schedule:
+    - cron: '0 12 * * *' # 07:00 EST (12:00 UTC) daily
+  workflow_dispatch:       # Allows manual trigger anytime
+
+jobs:
+  update-intel:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Run Intel Fetcher
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          SAM_GOV_API_KEY: ${{ secrets.SAM_GOV_API_KEY }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        run: python fetch_intel.py
+
+      - name: Save updated alerts to repo
+        run: |
+          git config --local user.email "action@github.com"
+          git config --local user.name "MedIntel Bot"
+          git add data/alerts.json
+          git diff --quiet && git diff --staged --quiet || git commit -m "Update MedIntel feed"
+          git push
